@@ -14,8 +14,14 @@ _WRITES = {
     '/beat': ('session_id', 'beat'),
     '/release': ('session_id', 'touch_id'),
     '/close': ('session_id',),
+    '/stage': ('session_id', 'touch_id'),
+    '/stage_release': ('ticket_id', 'request_id'),
 }
-_READS = {'/status': 'change_id', '/report': 'report_id'}
+_READS = {
+    '/status': 'change_id',
+    '/report': 'report_id',
+    '/stage_status': 'ticket_id',
+}
 
 
 class RehearsalHandler(BaseHTTPRequestHandler):
@@ -31,13 +37,15 @@ class RehearsalHandler(BaseHTTPRequestHandler):
         if str(code).startswith('5'):
             super().log_request(code, size)
 
-    def _body(self, required):
+    def _body(self, required, optional=()):
         size = int(self.headers.get('Content-Length', '0'))
         if size <= 0:
             raise ValueError('a JSON body is required')
         body = json.loads(self.rfile.read(size).decode('utf-8'))
-        if not isinstance(body, dict) or set(body) != set(required):
-            raise ValueError('body must contain exactly ' + ', '.join(required))
+        if not isinstance(body, dict) or not set(required) <= set(body) \
+                or not set(body) <= set(required) | set(optional):
+            raise ValueError('body must contain ' + ', '.join(required)
+                             + ((' and optionally ' + ', '.join(optional)) if optional else ''))
         return body
 
     def _query(self, raw, field):
@@ -55,7 +63,10 @@ class RehearsalHandler(BaseHTTPRequestHandler):
             if url.path in _WRITES and method == 'POST':
                 if url.query:
                     raise ValueError('write requests take their fields in the body')
-                params = self._body(_WRITES[url.path])
+                optional = ('board_receipt_id',) if url.path == '/beat' else ()
+                params = self._body(_WRITES[url.path], optional)
+                for field in optional:
+                    params.setdefault(field, None)
             elif url.path in _READS and method == 'GET':
                 params = self._query(url.query, _READS[url.path])
             elif url.path in _WRITES or url.path in _READS:
@@ -102,8 +113,10 @@ def main():
     parser.add_argument('--db', required=True)
     parser.add_argument('--host', choices=('127.0.0.1',), default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--board-url', default=None,
+                        help='Base URL of the paired sound board, e.g. http://127.0.0.1:8766')
     args = parser.parse_args()
-    service = RehearsalService(RehearsalStore(args.db))
+    service = RehearsalService(RehearsalStore(args.db), board_url=args.board_url)
     with serve(service, args.port) as server:
         print(json.dumps({'port': server.server_port}), flush=True)
         try:

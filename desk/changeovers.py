@@ -29,6 +29,9 @@ def request_change(db, session_id, edition: Edition, target_beat) -> Changeover:
     require_open_session(db, session_id)
     if target_beat <= beat_position(db, session_id).last_beat:
         raise BusinessError(409, 'elapsed_beat', 'change requires an unplayed beat')
+    from desk.continuation import reserve_beat
+
+    reserve_beat(db, session_id, target_beat)
     exists = db.execute(
         'SELECT change_id FROM changeovers WHERE session_id = ? AND target_beat = ?',
         (session_id, target_beat),

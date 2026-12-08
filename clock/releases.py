@@ -36,6 +36,11 @@ def record_release(db, session_id, touch_id) -> Release:
     return _stop(db, attack, beat, 'manual')
 
 
+def record_manual_stop_at(db, attack: Attack, beat) -> Release:
+    """Stop an attack at an explicit beat (used by continuation settlement)."""
+    return _stop(db, attack, beat, 'manual')
+
+
 def record_natural_stop(db, voice: Voice, beat) -> Release:
     if voice.note.end != beat:
         raise RuntimeError('natural stop must occur at the original end beat')

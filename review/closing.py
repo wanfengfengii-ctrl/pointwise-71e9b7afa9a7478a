@@ -12,6 +12,10 @@ def close_session(db, session_id):
     session = get_session(db, session_id)
     if session.closed:
         return report_for_session(db, session_id)
+    from desk.continuation import has_open_ticket
+
+    if has_open_ticket(db, session_id):
+        raise BusinessError(409, 'continuation_pending', 'a continuation ticket must settle before closing')
     if active_voices(db, session_id):
         raise BusinessError(409, 'voices_still_sounding', 'active touches must stop before closing')
     if not playback_finished(db, session_id) or has_pending_change(db, session_id):

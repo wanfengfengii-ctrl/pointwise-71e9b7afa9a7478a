@@ -13,6 +13,10 @@ class BusinessError(Exception):
         self.code = code
 
 
+class PendingAcknowledgement(BusinessError):
+    """A 202 response whose writes must be committed before the reply."""
+
+
 def require_positive_integer(value, field):
     if type(value) is not int or not 1 <= value <= MAX_INTEGER:
         raise BusinessError(400, 'invalid_request', f'{field} must be a positive 64-bit integer')
@@ -40,6 +44,9 @@ class RehearsalStore:
             try:
                 yield db
                 db.commit()
+            except PendingAcknowledgement:
+                db.commit()
+                raise
             except BaseException:
                 db.rollback()
                 raise

@@ -14,6 +14,7 @@ from desk.storage import RehearsalStore
 
 class Client:
     def __init__(self, port):
+        self.port = port
         self.base_url = f'http://127.0.0.1:{port}'
 
     def call(self, path, *, body=None, query=None):

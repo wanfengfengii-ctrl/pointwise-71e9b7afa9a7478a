@@ -66,3 +66,39 @@ CREATE TABLE IF NOT EXISTS reports (
     session_id INTEGER NOT NULL UNIQUE REFERENCES sessions,
     payload TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS continuation_tickets (
+    ticket_id INTEGER PRIMARY KEY,
+    session_id INTEGER NOT NULL UNIQUE REFERENCES sessions,
+    beat INTEGER NOT NULL CHECK (beat > 0),
+    touch_id INTEGER NOT NULL REFERENCES attacks,
+    policy TEXT NOT NULL CHECK (policy IN ('guaranteed', 'board_order')),
+    planned_voices TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'issued'
+        CHECK (status IN ('issued', 'sounding_confirmed', 'settled')),
+    board_receipt_id INTEGER,
+    board_receipt TEXT,
+    frame_sequence INTEGER UNIQUE REFERENCES beat_inputs (sequence),
+    release_sequence INTEGER UNIQUE REFERENCES beat_inputs (sequence)
+);
+CREATE TABLE IF NOT EXISTS stage_release_requests (
+    request_id INTEGER NOT NULL,
+    ticket_id INTEGER NOT NULL REFERENCES continuation_tickets,
+    session_id INTEGER NOT NULL REFERENCES sessions,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'confirmed')),
+    release_sequence INTEGER UNIQUE REFERENCES beat_inputs (sequence),
+    receipt TEXT,
+    PRIMARY KEY (request_id, ticket_id)
+);
+CREATE TABLE IF NOT EXISTS board_tickets (
+    ticket_id INTEGER PRIMARY KEY,
+    session_id INTEGER NOT NULL,
+    beat INTEGER NOT NULL CHECK (beat > 0),
+    touch_id INTEGER NOT NULL,
+    policy TEXT NOT NULL CHECK (policy IN ('guaranteed', 'board_order')),
+    planned_voices TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('loaded', 'played')),
+    board_receipt_id INTEGER UNIQUE,
+    receipt TEXT,
+    release_request_id INTEGER,
+    release_side TEXT CHECK (release_side IN ('before', 'after'))
+);

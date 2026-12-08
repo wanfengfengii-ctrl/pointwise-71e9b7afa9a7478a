@@ -16,9 +16,10 @@ class PlaybackFrame:
     edition_id: int
     channels: dict[str, int]
     voices: list[dict]
+    board_receipt_id: int | None = None
 
 
-def emit_beat(db, session_id, beat, edition_id, voices) -> PlaybackFrame:
+def emit_beat(db, session_id, beat, edition_id, voices, board_receipt_id=None) -> PlaybackFrame:
     channels = {}
     for voice in voices:
         key = str(voice.channel)
@@ -38,7 +39,7 @@ def emit_beat(db, session_id, beat, edition_id, voices) -> PlaybackFrame:
             'bend_cents': channels[str(voice.channel)],
         })
     entry = record_input(db, session_id, beat, 'frame')
-    frame = PlaybackFrame(entry.sequence, session_id, beat, edition_id, channels, sounding)
+    frame = PlaybackFrame(entry.sequence, session_id, beat, edition_id, channels, sounding, board_receipt_id)
     db.execute('INSERT INTO frames (sequence, payload) VALUES (?, ?)', (entry.sequence, json.dumps(asdict(frame))))
     return frame
 
@@ -48,4 +49,9 @@ def read_frames(db, session_id):
         'SELECT payload FROM beat_inputs JOIN frames USING (sequence) WHERE session_id = ? ORDER BY sequence',
         (session_id,),
     )
-    return [PlaybackFrame(**json.loads(row['payload'])) for row in rows]
+    frames = []
+    for row in rows:
+        payload = json.loads(row['payload'])
+        payload.setdefault('board_receipt_id', None)
+        frames.append(PlaybackFrame(**payload))
+    return frames
